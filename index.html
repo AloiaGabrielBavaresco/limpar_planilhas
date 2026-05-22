@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tratador de Ficheiros Excel & CSV</title>
+    <!-- Tailwind CSS para um design moderno e elegante -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS (XLSX) para processar arquivos Excel/CSV localmente com rapidez -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Lucide Icons para ícones modernos -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 py-6 px-8 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-emerald-600 text-white p-2.5 rounded-xl shadow-md shadow-emerald-200">
+                    <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-900 tracking-tight">Tratador de Ficheiros</h1>
+                    <p class="text-xs text-slate-500 font-medium">Limpeza de acentos e capitalização instantânea</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 text-xs bg-slate-100 py-1.5 px-3 rounded-full text-slate-600 font-medium border border-slate-200">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                Processamento Local 100% Seguro
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-6xl w-full mx-auto p-4 md:p-8 flex flex-col gap-8">
+        
+        <!-- Mensagem de Alerta (Custom Toast) -->
+        <div id="alertBox" class="hidden transform transition-all duration-300 scale-95 opacity-0 flex items-center p-4 rounded-xl border">
+            <div class="mr-3" id="alertIcon"></div>
+            <div class="flex-1 text-sm font-medium" id="alertMessage"></div>
+            <button onclick="closeAlert()" class="ml-auto text-slate-400 hover:text-slate-600">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Coluna de Upload e Configuração (Esquerda) -->
+            <div class="lg:col-span-1 flex flex-col gap-6">
+                <!-- Card de Configurações -->
+                <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+                    <h2 class="text-md font-semibold text-slate-900 mb-4 flex items-center gap-2">
+                        <i data-lucide="sliders" class="w-4 h-4 text-emerald-600"></i>
+                        Regras de Tratamento
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <!-- Switch 1: Remover Acentos -->
+                        <div class="flex items-start justify-between p-3 rounded-xl hover:bg-slate-50 transition-colors">
+                            <div class="flex-1 pr-4">
+                                <label for="optAccents" class="text-sm font-semibold text-slate-800 cursor-pointer">Remover Acentuação</label>
+                                <p class="text-xs text-slate-500">Substitui caracteres como á, é, ç por a, e, c.</p>
+                            </div>
+                            <input type="checkbox" id="optAccents" checked class="w-4 h-4 mt-1 accent-emerald-600 rounded border-slate-300 cursor-pointer">
+                        </div>
+
+                        <!-- Switch 2: Maiúsculas -->
+                        <div class="flex items-start justify-between p-3 rounded-xl hover:bg-slate-50 transition-colors">
+                            <div class="flex-1 pr-4">
+                                <label for="optUppercase" class="text-sm font-semibold text-slate-800 cursor-pointer">Tudo em Maiúsculas</label>
+                                <p class="text-xs text-slate-500">Converte todas as letras minúsculas para maiúsculas.</p>
+                            </div>
+                            <input type="checkbox" id="optUppercase" checked class="w-4 h-4 mt-1 accent-emerald-600 rounded border-slate-300 cursor-pointer">
+                        </div>
+
+                        <!-- Switch 3: Tratar Cabeçalhos -->
+                        <div class="flex items-start justify-between p-3 rounded-xl hover:bg-slate-50 transition-colors">
+                            <div class="flex-1 pr-4">
+                                <label for="optHeaders" class="text-sm font-semibold text-slate-800 cursor-pointer">Tratar Cabeçalhos</label>
+                                <p class="text-xs text-slate-500">Aplica as mesmas regras à primeira linha da tabela.</p>
+                            </div>
+                            <input type="checkbox" id="optHeaders" checked class="w-4 h-4 mt-1 accent-emerald-600 rounded border-slate-300 cursor-pointer">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dropzone de Ficheiros -->
+                <div id="dropzone" class="border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-white rounded-2xl p-8 text-center cursor-pointer transition-all duration-300 flex flex-col items-center justify-center min-h-[250px] shadow-sm relative group">
+                    <input type="file" id="fileInput" accept=".xlsx, .xls, .csv" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                    
+                    <div class="bg-slate-100 group-hover:bg-emerald-50 text-slate-600 group-hover:text-emerald-600 p-4 rounded-full transition-colors mb-4">
+                        <i data-lucide="cloud-upload" class="w-8 h-8"></i>
+                    </div>
+                    
+                    <h3 class="text-sm font-semibold text-slate-800 mb-1 group-hover:text-emerald-700">Arraste a sua planilha para aqui</h3>
+                    <p class="text-xs text-slate-400 mb-3">Suporta formatos Excel (.xlsx, .xls) ou CSV</p>
+                    <span class="inline-block bg-slate-100 text-slate-700 text-xs px-3 py-1.5 rounded-lg font-medium border border-slate-200 group-hover:bg-emerald-600 group-hover:text-white group-hover:border-emerald-600 transition-all">Selecionar Ficheiro</span>
+                </div>
+            </div>
+
+            <!-- Coluna de Pré-visualização e Download (Direita) -->
+            <div class="lg:col-span-2 flex flex-col gap-6">
+                <!-- Card do Ficheiro Carregado (Estado Inicial) -->
+                <div id="emptyState" class="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-sm flex flex-col items-center justify-center flex-grow min-h-[400px]">
+                    <div class="text-slate-300 mb-4">
+                        <i data-lucide="table-properties" class="w-16 h-16"></i>
+                    </div>
+                    <h3 class="text-lg font-medium text-slate-700 mb-2">A aguardar ficheiro...</h3>
+                    <p class="text-sm text-slate-400 max-w-sm">Carregue ou arraste o seu ficheiro Excel/CSV na zona ao lado para visualizar e tratar os dados.</p>
+                </div>
+
+                <!-- Card de Pré-visualização (Ativo) -->
+                <div id="previewCard" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden flex-grow min-h-[400px]">
+                    
+                    <!-- Topo do Card -->
+                    <div class="p-6 border-b border-slate-150 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-1 rounded-md" id="fileExtensionBadge">CSV</span>
+                                <h3 class="font-bold text-slate-800 text-base" id="fileNameLabel">NomeDoFicheiro.csv</h3>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1" id="fileMetricsLabel">0 colunas • 0 linhas detetadas</p>
+                        </div>
+                        
+                        <!-- Botões de Ação -->
+                        <div class="flex items-center gap-2">
+                            <button id="btnDownloadXLSX" onclick="exportFile('xlsx')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm px-4 py-2 rounded-xl shadow-md shadow-emerald-100 flex items-center gap-2 transition-all">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                                Descarregar Excel (.xlsx)
+                            </button>
+                            <button id="btnDownloadCSV" onclick="exportFile('csv')" class="bg-slate-800 hover:bg-slate-900 text-white font-medium text-sm px-4 py-2 rounded-xl flex items-center gap-2 transition-all">
+                                <i data-lucide="file-text" class="w-4 h-4"></i>
+                                CSV
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Abas de Visualização (Antes/Depois) -->
+                    <div class="px-6 border-b border-slate-100 flex gap-4">
+                        <button id="tabTreated" onclick="switchTab('treated')" class="py-3 px-1 text-sm font-semibold border-b-2 border-emerald-600 text-emerald-600 focus:outline-none transition-all">
+                            Dados Tratados (Prévia)
+                        </button>
+                        <button id="tabOriginal" onclick="switchTab('original')" class="py-3 px-1 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-600 focus:outline-none transition-all">
+                            Dados Originais
+                        </button>
+                    </div>
+
+                    <!-- Tabela de Pré-visualização -->
+                    <div class="flex-1 overflow-auto max-h-[350px]">
+                        <table class="w-full text-left border-collapse" id="previewTable">
+                            <!-- Injetado dinamicamente via JS -->
+                        </table>
+                    </div>
+
+                    <!-- Rodapé da Prévia -->
+                    <div class="p-4 border-t border-slate-100 bg-slate-50 text-center">
+                        <p class="text-xs text-slate-400" id="previewRowsNotice">A mostrar as primeiras 15 linhas para pré-visualização rápida.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-6 text-center text-xs text-slate-400 font-medium mt-12">
+        <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p>© 2026 Tratador de Planilhas Seguro. Os seus dados não saem do seu computador.</p>
+            <div class="flex gap-4">
+                <span class="hover:text-slate-600 cursor-help">Ajuda</span>
+                <span class="hover:text-slate-600 cursor-help">Privacidade</span>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Inicializar os Ícones do Lucide
+        lucide.createIcons();
+
+        // Estado Global da Aplicação
+        let state = {
+            fileName: '',
+            extension: '',
+            headers: [],
+            originalRows: [],  // Matriz de dados originais [ [val, val], [val, val] ]
+            treatedRows: [],   // Matriz de dados limpos
+            activeTab: 'treated'
+        };
+
+        // Elementos DOM
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('fileInput');
+        const emptyState = document.getElementById('emptyState');
+        const previewCard = document.getElementById('previewCard');
+        const fileNameLabel = document.getElementById('fileNameLabel');
+        const fileExtensionBadge = document.getElementById('fileExtensionBadge');
+        const fileMetricsLabel = document.getElementById('fileMetricsLabel');
+        const previewTable = document.getElementById('previewTable');
+        const alertBox = document.getElementById('alertBox');
+        const alertIcon = document.getElementById('alertIcon');
+        const alertMessage = document.getElementById('alertMessage');
+
+        // Configurações
+        const optAccents = document.getElementById('optAccents');
+        const optUppercase = document.getElementById('optUppercase');
+        const optHeaders = document.getElementById('optHeaders');
+
+        // Ouvintes de Eventos para Configurações (Recalcula prévia em tempo real)
+        [optAccents, optUppercase, optHeaders].forEach(elem => {
+            elem.addEventListener('change', () => {
+                if (state.originalRows.length > 0) {
+                    processData();
+                    renderTable();
+                }
+            });
+        });
+
+        // Eventos de Drag & Drop
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropzone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropzone.classList.add('border-emerald-500', 'bg-emerald-50/50');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropzone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropzone.classList.remove('border-emerald-500', 'bg-emerald-50/50');
+            }, false);
+        });
+
+        dropzone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        // Função para remover acentos e converter para maiúsculas
+        function cleanText(val, removeAccents = true, uppercase = true) {
+            if (val === null || val === undefined) return '';
+            let text = String(val).trim();
+            
+            if (removeAccents) {
+                // Normaliza para decompor caracteres acentuados e remove marcas diacríticas
+                text = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            }
+            if (uppercase) {
+                text = text.toUpperCase();
+            }
+            return text;
+        }
+
+        // Ler e Carregar o Ficheiro
+        function handleFile(file) {
+            state.fileName = file.name;
+            state.extension = file.name.split('.').pop().toLowerCase();
+            
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', raw: true });
+                    
+                    // Lemos a primeira folha do ficheiro Excel/CSV
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    
+                    // Extraímos uma matriz (array de arrays) para manipulação direta
+                    const sheetMatrix = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+                    
+                    if (sheetMatrix.length === 0) {
+                        showAlert('O ficheiro parece estar vazio!', 'error');
+                        return;
+                    }
+
+                    // Armazenar os cabeçalhos (linha 0) e as linhas de conteúdo
+                    state.headers = sheetMatrix[0];
+                    state.originalRows = sheetMatrix.slice(1);
+                    
+                    // Processar e exibir os dados
+                    processData();
+                    
+                    // Atualizar UI
+                    emptyState.classList.add('hidden');
+                    previewCard.classList.remove('hidden');
+                    fileNameLabel.textContent = state.fileName;
+                    fileExtensionBadge.textContent = state.extension.toUpperCase();
+                    
+                    // Cores diferentes para os formatos de ficheiro
+                    if (state.extension === 'csv') {
+                        fileExtensionBadge.className = "bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-1 rounded-md";
+                    } else {
+                        fileExtensionBadge.className = "bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-1 rounded-md";
+                    }
+
+                    fileMetricsLabel.textContent = `${state.headers.length} colunas • ${state.originalRows.length} linhas importadas`;
+                    
+                    renderTable();
+                    showAlert('Ficheiro importado com sucesso! Veja a prévia abaixo.', 'success');
+                    
+                } catch (err) {
+                    console.error(err);
+                    showAlert('Erro ao processar o ficheiro. Certifique-se de que é um Excel ou CSV válido.', 'error');
+                }
+            };
+            
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Executar o tratamento nos dados com base nas escolhas
+        function processData() {
+            const doAccents = optAccents.checked;
+            const doUppercase = optUppercase.checked;
+            
+            state.treatedRows = state.originalRows.map(row => {
+                return row.map(cell => cleanText(cell, doAccents, doUppercase));
+            });
+        }
+
+        // Alternar as abas de Visualização (Antes / Depois)
+        function switchTab(tab) {
+            state.activeTab = tab;
+            
+            const tabTreated = document.getElementById('tabTreated');
+            const tabOriginal = document.getElementById('tabOriginal');
+            
+            if (tab === 'treated') {
+                tabTreated.className = "py-3 px-1 text-sm font-semibold border-b-2 border-emerald-600 text-emerald-600 focus:outline-none transition-all";
+                tabOriginal.className = "py-3 px-1 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-600 focus:outline-none transition-all";
+            } else {
+                tabTreated.className = "py-3 px-1 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-600 focus:outline-none transition-all";
+                tabOriginal.className = "py-3 px-1 text-sm font-semibold border-b-2 border-slate-700 text-slate-800 focus:outline-none transition-all";
+            }
+            
+            renderTable();
+        }
+
+        // Desenhar a Tabela de Prévia
+        function renderTable() {
+            const isTreated = state.activeTab === 'treated';
+            const doHeaders = optHeaders.checked && isTreated;
+            
+            // Renderizar Cabeçalho
+            let headerHTML = `<thead class="bg-slate-50 border-b border-slate-200 sticky top-0"><tr>`;
+            state.headers.forEach(h => {
+                const headerText = doHeaders ? cleanText(h, optAccents.checked, optUppercase.checked) : h;
+                headerHTML += `<th class="px-6 py-3.5 text-xs font-semibold text-slate-600 uppercase tracking-wider whitespace-nowrap">${headerText || '(Vazio)'}</th>`;
+            });
+            headerHTML += `</tr></thead>`;
+
+            // Renderizar até 15 linhas para não sobrecarregar o browser
+            const rowsToRender = isTreated ? state.treatedRows : state.originalRows;
+            const previewLimit = Math.min(rowsToRender.length, 15);
+            
+            let bodyHTML = `<tbody class="divide-y divide-slate-100 bg-white">`;
+            for (let i = 0; i < previewLimit; i++) {
+                bodyHTML += `<tr class="hover:bg-slate-50 transition-colors">`;
+                rowsToRender[i].forEach(cell => {
+                    bodyHTML += `<td class="px-6 py-3 text-sm text-slate-700 whitespace-nowrap max-w-xs truncate" title="${cell}">${cell}</td>`;
+                });
+                bodyHTML += `</tr>`;
+            }
+            bodyHTML += `</tbody>`;
+
+            previewTable.innerHTML = headerHTML + bodyHTML;
+            document.getElementById('previewRowsNotice').textContent = `A mostrar as primeiras ${previewLimit} de ${rowsToRender.length} linhas para uma prévia rápida.`;
+        }
+
+        // Descarregar/Exportar o Ficheiro Tratado
+        function exportFile(format) {
+            if (state.originalRows.length === 0) return;
+
+            const doHeaders = optHeaders.checked;
+            const processedHeaders = state.headers.map(h => doHeaders ? cleanText(h, optAccents.checked, optUppercase.checked) : h);
+            
+            // Junta os cabeçalhos tratados aos dados tratados
+            const finalData = [processedHeaders, ...state.treatedRows];
+            
+            // Cria uma nova folha de trabalho do SheetJS
+            const ws = XLSX.utils.aoa_to_sheet(finalData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Dados Tratados");
+            
+            // Determina o nome do ficheiro de saída
+            const baseName = state.fileName.substring(0, state.fileName.lastIndexOf('.')) || state.fileName;
+            const outputName = `${baseName}_TRATADO.${format}`;
+            
+            // Grava e descarrega automaticamente
+            try {
+                if (format === 'xlsx') {
+                    XLSX.writeFile(wb, outputName, { bookType: 'xlsx', type: 'binary' });
+                } else if (format === 'csv') {
+                    XLSX.writeFile(wb, outputName, { bookType: 'csv', type: 'string', codepage: 65001 }); // UTF-8
+                }
+                showAlert(`Ficheiro descarregado com sucesso: ${outputName}`, 'success');
+            } catch (err) {
+                console.error(err);
+                showAlert('Erro ao exportar o ficheiro. Tente novamente.', 'error');
+            }
+        }
+
+        // Funções para gerir Alertas/Notificações
+        function showAlert(message, type) {
+            alertBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'bg-red-50', 'border-red-200', 'text-red-800');
+            
+            if (type === 'success') {
+                alertBox.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+                alertIcon.innerHTML = `<i data-lucide="check-circle" class="w-5 h-5 text-emerald-600"></i>`;
+            } else {
+                alertBox.classList.add('bg-red-50', 'border-red-200', 'text-red-800');
+                alertIcon.innerHTML = `<i data-lucide="alert-triangle" class="w-5 h-5 text-red-600"></i>`;
+            }
+            
+            alertMessage.textContent = message;
+            lucide.createIcons();
+            
+            // Animar entrada
+            alertBox.classList.remove('opacity-0', 'scale-95');
+            alertBox.classList.add('opacity-100', 'scale-100');
+            
+            // Auto fechar após 6 segundos
+            setTimeout(closeAlert, 6000);
+        }
+
+        function closeAlert() {
+            alertBox.classList.remove('opacity-100', 'scale-100');
+            alertBox.classList.add('opacity-0', 'scale-95');
+            setTimeout(() => {
+                alertBox.classList.add('hidden');
+            }, 300);
+        }
+    </script>
+</body>
+</html>
